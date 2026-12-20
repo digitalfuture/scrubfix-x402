@@ -1,0 +1,264 @@
+import type { CsvNormalizeInput, Env, JsonRepairInput, PiiRedactInput } from "../types.js";
+import type { ScrubStore } from "../storage/d1.js";
+import { redactPiiAndSecrets } from "../engines/pii-redactor.js";
+import { repairJson } from "../engines/json-repair.js";
+import { normalizeCsv } from "../engines/csv-normalize.js";
+import {
+  enforceX402Payment,
+  sanitizeVerifyReason,
+  type X402RouteSpec,
+} from "../x402/middleware.js";
+import { claimUsdcApiKey } from "../keys/usdc-keys.js";
+
+interface JsonRpcRequest {
+  jsonrpc: "2.0";
+  id?: string | number | null;
+  method: string;
+  params?: Record<string, unknown>;
+}
+
+const MCP_TOOLS = [
+  {
+    name: "scrubfix_info",
+    description:
+      "Free tool returning ScrubFix capabilities, pricing in Base Mainnet USDC (x402 v1/v2 or prepaid sf_live_ API key), and deterministic data-hygiene endpoints.",
+    inputSchema: { type: "object", properties: {} },
+  },
+  {
+    name: "claim_usdc_api_key",
+    description:
+      "Free tool to claim or top up a self-serve prepaid API key from a Base Mainnet USDC transfer (>= $0.10 USDC) for clients without an x402 wallet.",
+    inputSchema: {
+      type: "object",
+      required: ["txHash"],
+      properties: {
+        txHash: { type: "string", description: "Base Mainnet USDC transfer tx hash (0x...)" },
+        apiKey: { type: "string", description: "Optional existing sf_live_... key to top up" },
+      },
+    },
+  },
+  {
+    name: "redact_pii_secrets",
+    description:
+      "Paid ($0.001 USDC via x402 or X-API-Key). Deterministically redacts API keys, PEM private keys, JWTs, hex secrets, Luhn-verified credit cards, SSNs, IBANs, emails, phones, and IPv4 addresses.",
+    inputSchema: {
+      type: "object",
+      required: ["text"],
+      properties: {
+        text: { type: "string" },
+        mode: { type: "string", enum: ["mask", "placeholder", "hash"], default: "placeholder" },
+        categories: { type: "array", items: { type: "string" } },
+      },
+    },
+  },
+  {
+    name: "repair_json",
+    description:
+      "Paid ($0.001 USDC via x402 or X-API-Key). Repairs broken LLM/tool JSON: strips markdown fences/prose & comments, converts Python True/False/None, NaN/Infinity, single quotes, unquoted keys, trailing commas, raw newlines, and unbalanced brackets; optionally validates schema.",
+    inputSchema: {
+      type: "object",
+      required: ["raw"],
+      properties: {
+        raw: { type: "string" },
+        schema: { type: "object" },
+      },
+    },
+  },
+  {
+    name: "normalize_csv",
+    description:
+      "Paid ($0.002 USDC via x402 or X-API-Key). Parses messy CSV/TSV/semicolon/pipe files (RFC-4180, quoted newlines, BOM), deduplicates headers, pads/trims ragged rows, optionally coerces types, and returns JSON rows + clean CSV.",
+    inputSchema: {
+      type: "object",
+      required: ["csv"],
+      properties: {
+        csv: { type: "string" },
+        delimiter: { type: "string" },
+        trimCells: { type: "boolean", default: true },
+        dropEmptyRows: { type: "boolean", default: true },
+        coerceTypes: { type: "boolean", default: false },
+      },
+    },
+  },
+];
+
+const TOOL_ROUTE_MAP: Record<string, string> = {
+  redact_pii_secrets: "/v1/scrub/pii",
+  repair_json: "/v1/repair/json",
+  normalize_csv: "/v1/normalize/csv",
+};
+
+function rpcOk(
+  id: string | number | null | undefined,
+  result: unknown,
+  extraHeaders?: Record<string, string>
+): Response {
+  return new Response(JSON.stringify({ jsonrpc: "2.0", id: id ?? null, result }), {
+    status: 200,
+    headers: { "Content-Type": "application/json; charset=utf-8", ...extraHeaders },
+  });
+}
+
+function rpcErr(
+  id: string | number | null | undefined,
+  code: number,
+  message: string,
+  status = 200
+): Response {
+  return new Response(
+    JSON.stringify({ jsonrpc: "2.0", id: id ?? null, error: { code, message } }),
+    { status, headers: { "Content-Type": "application/json; charset=utf-8" } }
+  );
+}
+
+export async function handleMcpRequest(
+  request: Request,
+  env: Env,
+  store: ScrubStore,
+  paidRoutes: Record<string, X402RouteSpec>,
+  fetchFn: typeof fetch = fetch
+): Promise<Response> {
+  let body: JsonRpcRequest;
+  try {
+    body = (await request.json()) as JsonRpcRequest;
+  } catch {
+    return rpcErr(null, -32700, "Parse error: invalid JSON", 400);
+  }
+
+  if (body.jsonrpc !== "2.0" || typeof body.method !== "string") {
+    return rpcErr(body.id, -32600, "Invalid JSON-RPC 2.0 request", 400);
+  }
+
+  if (body.method === "initialize") {
+    return rpcOk(body.id, {
+      protocolVersion: "2025-03-26",
+      capabilities: { tools: {} },
+      serverInfo: {
+        name: env.APP_NAME || "ScrubFix",
+        version: env.APP_VERSION || "0.1.0",
+      },
+    });
+  }
+
+  if (body.method === "ping") return rpcOk(body.id, {});
+  if (body.method === "tools/list") return rpcOk(body.id, { tools: MCP_TOOLS });
+
+  if (body.method === "tools/call") {
+    const params = body.params ?? {};
+    const toolName = String(params.name ?? "");
+    const args = (params.arguments ?? {}) as Record<string, unknown>;
+
+    if (toolName === "scrubfix_info") {
+      await store.recordMetric("/mcp:scrubfix_info", "free");
+      return rpcOk(body.id, {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify(
+              {
+                name: env.APP_NAME || "ScrubFix",
+                version: env.APP_VERSION || "0.1.0",
+                network: env.X402_NETWORK || "eip155:8453",
+                asset: "USDC",
+                payTo: env.PAY_TO_ADDRESS || "",
+                paidTools: {
+                  redact_pii_secrets: "$0.001",
+                  repair_json: "$0.001",
+                  normalize_csv: "$0.002",
+                },
+                prepaidApiKeys: {
+                  prefix: "sf_live_",
+                  minDepositUsd: 0.1,
+                  claimTool: "claim_usdc_api_key",
+                },
+              },
+              null,
+              2
+            ),
+          },
+        ],
+      });
+    }
+
+    if (toolName === "claim_usdc_api_key") {
+      const claim = await claimUsdcApiKey(
+        {
+          txHash: typeof args.txHash === "string" ? args.txHash : undefined,
+          apiKey: typeof args.apiKey === "string" ? args.apiKey : undefined,
+        },
+        env,
+        store,
+        fetchFn
+      );
+      await store.recordMetric("/mcp:claim_usdc_api_key", claim.ok ? "free" : "error");
+      return rpcOk(body.id, {
+        isError: !claim.ok,
+        content: [{ type: "text", text: JSON.stringify(claim, null, 2) }],
+      });
+    }
+
+    const mappedRoute = TOOL_ROUTE_MAP[toolName];
+    const baseSpec = mappedRoute ? paidRoutes[mappedRoute] : undefined;
+    if (!baseSpec) {
+      return rpcErr(body.id, -32601, `Unknown MCP tool: ${toolName}`);
+    }
+
+    const spec: X402RouteSpec = {
+      ...baseSpec,
+      path: `/mcp#${toolName}`,
+      description: `ScrubFix MCP tool ${toolName}`,
+    };
+
+    const rpcMeta =
+      params._meta && typeof params._meta === "object"
+        ? (params._meta as Record<string, unknown>)
+        : undefined;
+    const pay = await enforceX402Payment(request, spec, env, fetchFn, { store, rpcMeta });
+    if (!pay.allowed && pay.response402) {
+      if (pay.verifyRejected) {
+        const reason = sanitizeVerifyReason(pay.verifyReason);
+        await store.recordMetric(`/mcp:${toolName}:verify_rejected:${reason}`, "error");
+      } else {
+        await store.recordMetric(`/mcp:${toolName}`, "challenge_402");
+      }
+      return pay.response402;
+    }
+
+    let result: unknown;
+    try {
+      if (toolName === "redact_pii_secrets") {
+        result = redactPiiAndSecrets(args as unknown as PiiRedactInput);
+      } else if (toolName === "repair_json") {
+        result = repairJson(args as unknown as JsonRepairInput);
+      } else {
+        result = normalizeCsv(args as unknown as CsvNormalizeInput);
+      }
+    } catch (err) {
+      await store.recordMetric(`/mcp:${toolName}`, "error");
+      return rpcErr(body.id, -32000, err instanceof Error ? err.message : "Tool execution failed");
+    }
+
+    const extraHeaders: Record<string, string> = {};
+    if (pay.paid && pay.settle) {
+      const settled = await pay.settle();
+      if (settled.paymentResponseHeader) {
+        extraHeaders["PAYMENT-RESPONSE"] = settled.paymentResponseHeader;
+      }
+      if (settled.remainingBalanceMicroUsdc !== undefined) {
+        extraHeaders["X-ScrubFix-Balance-MicroUsdc"] = String(settled.remainingBalanceMicroUsdc);
+      }
+      const metricRoute = pay.paymentMethod === "api_key" ? `/mcp:${toolName}:key` : `/mcp:${toolName}`;
+      await store.recordMetric(metricRoute, "paid", settled.ok ? spec.priceMicroUsdc : 0);
+    } else {
+      await store.recordMetric(`/mcp:${toolName}`, "free");
+    }
+
+    return rpcOk(
+      body.id,
+      { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] },
+      extraHeaders
+    );
+  }
+
+  return rpcErr(body.id, -32601, `Method not found: ${body.method}`);
+}

@@ -1,0 +1,17 @@
+{
+  "name": "scrubfix-x402",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Deterministic PII/secret redactor, broken JSON repair & RFC-4180 CSV normalizer via x402 (Base USDC), Self-Serve USDC API Keys, and Remote MCP.",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test tests/run.mjs"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.0",
+    "wrangler": "^4.0.0"
+  }
+}
