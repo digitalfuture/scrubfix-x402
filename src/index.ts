@@ -147,6 +147,51 @@ export async function handleRequest(
     return jsonRes(buildX402DiscoveryJson(baseUrl, Object.values(PAID_ROUTES), env));
   }
 
+  if (request.method === "GET" && path === "/.well-known/x402") {
+    return jsonRes({
+      version: 1,
+      resources: Object.values(PAID_ROUTES).map((r) => `${baseUrl}${r.path}`),
+    });
+  }
+
+  if (request.method === "GET" && path === "/openapi.json") {
+    const paths: Record<string, Record<string, unknown>> = {};
+    for (const r of Object.values(PAID_ROUTES)) {
+      paths[r.path] = {
+        [r.method.toLowerCase()]: {
+          operationId: r.path.replace(/^\/+|\/+$/g, "").replace(/[^a-zA-Z0-9]+/g, "_"),
+          summary: r.description.slice(0, 100),
+          description: r.description,
+          requestBody: {
+            required: true,
+            content: { "application/json": { schema: r.inputSchema } },
+          },
+          responses: {
+            "200": {
+              description: "Successful execution",
+              content: { "application/json": { schema: { type: "object" }, example: r.outputExample } },
+            },
+            "402": { description: "Payment Required (x402 v2 Base Mainnet USDC)" },
+          },
+          "x-payment-info": {
+            protocols: [{ x402: {} }],
+            price: { mode: "fixed", currency: "USD", amount: (r.priceMicroUsdc / 1_000_000).toFixed(3) },
+          },
+        },
+      };
+    }
+    return jsonRes({
+      openapi: "3.1.0",
+      info: {
+        title: env.APP_NAME || "ScrubFix",
+        version: env.APP_VERSION || "0.1.0",
+        description: "Deterministic PII/secret redactor, broken JSON repair & RFC-4180 CSV normalizer.",
+      },
+      servers: [{ url: baseUrl }],
+      paths,
+    });
+  }
+
   if (request.method === "GET" && path === "/llms.txt") {
     return new Response(buildLlmsTxt(baseUrl, env), {
       status: 200,
