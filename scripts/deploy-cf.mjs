@@ -95,11 +95,18 @@ async function main() {
 
   const sub = await cfJson("/workers/subdomain");
   const workerCode = fs.readFileSync(path.join(rootDir, "dist", "worker.js"), "utf8");
+  const billingList = await cfJson("/d1/database?name=agentguard-db");
+  const billingDb = Array.isArray(billingList) ? billingList.find((d) => d.name === "agentguard-db") : null;
+  if (!billingDb || !billingDb.uuid) {
+    throw new Error("Shared BILLING_DB 'agentguard-db' not found in Cloudflare account.");
+  }
+  const billingDbId = billingDb.uuid;
   const metadata = {
     main_module: "worker.js",
     compatibility_date: "2026-01-15",
     bindings: [
       { type: "d1", name: "DB", id: db.uuid },
+      { type: "d1", name: "BILLING_DB", id: billingDbId },
       { type: "plain_text", name: "APP_NAME", text: "ScrubFix" },
       { type: "plain_text", name: "APP_VERSION", text: "0.1.0" },
       { type: "plain_text", name: "X402_NETWORK", text: fileEnv.X402_NETWORK || "eip155:8453" },

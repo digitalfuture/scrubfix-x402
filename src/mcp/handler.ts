@@ -9,6 +9,7 @@ import {
   type X402RouteSpec,
 } from "../x402/middleware.js";
 import { claimUsdcApiKey } from "../keys/usdc-keys.js";
+import { POLAR_CHECKOUT_URL } from "../keys/polar-keys.js";
 
 interface JsonRpcRequest {
   jsonrpc: "2.0";
@@ -166,6 +167,12 @@ export async function handleMcpRequest(
                   repair_json: "$0.001",
                   normalize_csv: "$0.002",
                 },
+                cardPaymentUrl: POLAR_CHECKOUT_URL,
+                paymentMethods: [
+                  "x402 v2 / v1 header (PAYMENT-SIGNATURE / X-PAYMENT) or MCP params._meta['x402/payment']",
+                  "Prepaid Base USDC API Key (X-API-Key: sf_live_... via claim_usdc_api_key)",
+                  "Card / Apple Pay Prepaid Key (X-API-Key: DF_LIVE_-... via ${POLAR_CHECKOUT_URL} — works across all 8 DigitalFuture services)",
+                ],
                 prepaidApiKeys: {
                   prefix: "sf_live_",
                   minDepositUsd: 0.1,
