@@ -21,12 +21,15 @@ interface JsonRpcRequest {
 const MCP_TOOLS = [
   {
     name: "scrubfix_info",
+    title: "ScrubFix Info & Pricing",
     description:
       "Free tool returning ScrubFix capabilities, pricing in Base Mainnet USDC (x402 v1/v2 or prepaid sf_live_ API key), and deterministic data-hygiene endpoints.",
     inputSchema: { type: "object", properties: {} },
+    annotations: { title: "ScrubFix Info & Pricing", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },
   {
     name: "claim_usdc_api_key",
+    title: "Claim Prepaid Base USDC API Key",
     description:
       "Free tool to claim or top up a self-serve prepaid API key from a Base Mainnet USDC transfer (>= $0.10 USDC) for clients without an x402 wallet.",
     inputSchema: {
@@ -37,9 +40,11 @@ const MCP_TOOLS = [
         apiKey: { type: "string", description: "Optional existing sf_live_... key to top up" },
       },
     },
+    annotations: { title: "Claim Prepaid Base USDC API Key", readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
   },
   {
     name: "redact_pii_secrets",
+    title: "Redact PII and API Secrets",
     description:
       "Paid ($0.001 USDC via x402 or X-API-Key). Deterministically redacts API keys, PEM private keys, JWTs, hex secrets, Luhn-verified credit cards, SSNs, IBANs, emails, phones, and IPv4 addresses.",
     inputSchema: {
@@ -51,9 +56,11 @@ const MCP_TOOLS = [
         categories: { type: "array", items: { type: "string" } },
       },
     },
+    annotations: { title: "Redact PII and API Secrets", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },
   {
     name: "repair_json",
+    title: "Repair Malformed LLM JSON",
     description:
       "Paid ($0.001 USDC via x402 or X-API-Key). Repairs broken LLM/tool JSON: strips markdown fences/prose & comments, converts Python True/False/None, NaN/Infinity, single quotes, unquoted keys, trailing commas, raw newlines, and unbalanced brackets; optionally validates schema.",
     inputSchema: {
@@ -64,9 +71,11 @@ const MCP_TOOLS = [
         schema: { type: "object" },
       },
     },
+    annotations: { title: "Repair Malformed LLM JSON", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },
   {
     name: "normalize_csv",
+    title: "Normalize Messy CSV/TSV to JSON",
     description:
       "Paid ($0.002 USDC via x402 or X-API-Key). Parses messy CSV/TSV/semicolon/pipe files (RFC-4180, quoted newlines, BOM), deduplicates headers, pads/trims ragged rows, optionally coerces types, and returns JSON rows + clean CSV.",
     inputSchema: {
@@ -80,6 +89,7 @@ const MCP_TOOLS = [
         coerceTypes: { type: "boolean", default: false },
       },
     },
+    annotations: { title: "Normalize Messy CSV/TSV to JSON", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },
 ];
 
