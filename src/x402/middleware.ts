@@ -117,6 +117,25 @@ export function buildPaymentRequiredPayload(
       mcpTool: "claim_usdc_api_key",
       header: "X-API-Key: sf_live_...",
       cardCheckout: buildPolarCardCheckoutInfo(),
+      storefronts: {
+        "agensiSkill": {
+          "name": "PII Redactor, JSON Repair and CSV Normalizer",
+          "priceUsd": 0,
+          "url": "https://www.agensi.io/skills/pii-redactor-json-repair-and-csv-normalizer"
+        },
+        "agensiBundle": {
+          "name": "Complete AI Agent Security & SEC Data Bundle",
+          "priceUsd": 15,
+          "savingsPct": 29,
+          "url": "https://www.agensi.io/bundles/complete-ai-agent-security-sec-data-bundle"
+        },
+        "apifyActor": {
+          "name": "ScrubFix PII, JSON & CSV",
+          "pricePerEventUsd": 0.01,
+          "url": "https://apify.com/digitalfuture/scrubfix-pii-json-csv"
+        },
+        "creatorStorefront": "https://www.agensi.io/creators/digitalfuture"
+      },
     },
     extensions: {
       bazaar: {

@@ -168,10 +168,29 @@ export async function handleMcpRequest(
                   normalize_csv: "$0.002",
                 },
                 cardPaymentUrl: POLAR_CHECKOUT_URL,
+                storefronts: {
+                  "agensiSkill": {
+                    "name": "PII Redactor, JSON Repair and CSV Normalizer",
+                    "priceUsd": 0,
+                    "url": "https://www.agensi.io/skills/pii-redactor-json-repair-and-csv-normalizer"
+                  },
+                  "agensiBundle": {
+                    "name": "Complete AI Agent Security & SEC Data Bundle",
+                    "priceUsd": 15,
+                    "savingsPct": 29,
+                    "url": "https://www.agensi.io/bundles/complete-ai-agent-security-sec-data-bundle"
+                  },
+                  "apifyActor": {
+                    "name": "ScrubFix PII, JSON & CSV",
+                    "pricePerEventUsd": 0.01,
+                    "url": "https://apify.com/digitalfuture/scrubfix-pii-json-csv"
+                  },
+                  "creatorStorefront": "https://www.agensi.io/creators/digitalfuture"
+                },
                 paymentMethods: [
                   "x402 v2 / v1 header (PAYMENT-SIGNATURE / X-PAYMENT) or MCP params._meta['x402/payment']",
                   "Prepaid Base USDC API Key (X-API-Key: sf_live_... via claim_usdc_api_key)",
-                  "Card / Apple Pay Prepaid Key (X-API-Key: DF_LIVE_-... via ${POLAR_CHECKOUT_URL} — works across all 8 DigitalFuture services)",
+                  `Card / Apple Pay Prepaid Key (X-API-Key: DF_LIVE_-... via ${POLAR_CHECKOUT_URL} — works across all 8 DigitalFuture services)`,
                 ],
                 prepaidApiKeys: {
                   prefix: "sf_live_",
