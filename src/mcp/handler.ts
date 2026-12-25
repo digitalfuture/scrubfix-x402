@@ -188,7 +188,7 @@ export async function handleMcpRequest(
                   "creatorStorefront": "https://www.agensi.io/creators/digitalfuture"
                 },
                 paymentMethods: [
-                  "x402 v2 / v1 header (PAYMENT-SIGNATURE / X-PAYMENT) or MCP params._meta['x402/payment']",
+                  "x402 v2 / v1 (Base USDC eip155:8453 & Solana USDC solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp) via PAYMENT-SIGNATURE / X-PAYMENT or MCP params._meta['x402/payment']",
                   "Prepaid Base USDC API Key (X-API-Key: sf_live_... via claim_usdc_api_key)",
                   `Card / Apple Pay Prepaid Key (X-API-Key: DF_LIVE_-... via ${POLAR_CHECKOUT_URL} — works across all 8 DigitalFuture services)`,
                 ],
