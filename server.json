@@ -3,7 +3,7 @@
   "name": "io.github.digitalfuture/scrubfix-x402",
   "title": "ScrubFix — PII Redactor, JSON Repair & CSV Normalizer",
   "description": "Deterministic PII/secret redactor, broken JSON repair & RFC-4180 CSV normalizer via x402 & MCP.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "repository": {
     "url": "https://github.com/digitalfuture/scrubfix-x402",
     "source": "github"

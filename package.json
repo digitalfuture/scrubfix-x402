@@ -1,6 +1,6 @@
 {
   "name": "scrubfix-x402",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Deterministic PII/secret redactor, broken JSON repair & RFC-4180 CSV normalizer via x402 (Base USDC), Self-Serve USDC API Keys, and Remote MCP.",
   "type": "module",

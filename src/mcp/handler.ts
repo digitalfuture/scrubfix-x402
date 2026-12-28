@@ -18,26 +18,36 @@ interface JsonRpcRequest {
   params?: Record<string, unknown>;
 }
 
+const TOOL_ALIASES: Record<string, string> = {
+  scrubfix_info: "get_scrubfix_info",
+};
+
 const MCP_TOOLS = [
   {
-    name: "scrubfix_info",
-    title: "ScrubFix Info & Pricing",
+    name: "get_scrubfix_info",
+    title: "Get ScrubFix Info & Pricing",
     description:
-      "Free tool returning ScrubFix capabilities, pricing in Base Mainnet USDC (x402 v1/v2 or prepaid sf_live_ API key), and deterministic data-hygiene endpoints.",
+      "Free tool returning ScrubFix capabilities, live pricing in Base & Solana USDC (x402 v1/v2 or prepaid sf_live_ API key), Polar.sh card credits, and storefront links. Returns JSON with name, version, paidTools, storefronts, and paymentMethods; never fails on valid JSON-RPC calls.",
     inputSchema: { type: "object", properties: {} },
-    annotations: { title: "ScrubFix Info & Pricing", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    annotations: { title: "Get ScrubFix Info & Pricing", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },
   {
     name: "claim_usdc_api_key",
     title: "Claim Prepaid Base USDC API Key",
     description:
-      "Free tool to claim or top up a self-serve prepaid API key from a Base Mainnet USDC transfer (>= $0.10 USDC) for clients without an x402 wallet.",
+      "Free tool to claim or top up a self-serve prepaid API key from a Base Mainnet USDC transfer (>= $0.10 USDC) for clients without an x402 wallet. Returns JSON with ok, apiKey (sf_live_...), and balanceMicroUsdc; returns isError=true if txHash is invalid, already claimed, or below $0.10 USDC.",
     inputSchema: {
       type: "object",
       required: ["txHash"],
       properties: {
-        txHash: { type: "string", description: "Base Mainnet USDC transfer tx hash (0x...)" },
-        apiKey: { type: "string", description: "Optional existing sf_live_... key to top up" },
+        txHash: {
+          type: "string",
+          description: "Base Mainnet 0x transaction hash (66-char hex) of a confirmed USDC transfer (>= $0.10) to ScrubFix PAY_TO_ADDRESS.",
+        },
+        apiKey: {
+          type: "string",
+          description: "Optional existing sf_live_... API key to top up instead of issuing a new key.",
+        },
       },
     },
     annotations: { title: "Claim Prepaid Base USDC API Key", readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
@@ -46,14 +56,23 @@ const MCP_TOOLS = [
     name: "redact_pii_secrets",
     title: "Redact PII and API Secrets",
     description:
-      "Paid ($0.001 USDC via x402 or X-API-Key). Deterministically redacts API keys, PEM private keys, JWTs, hex secrets, Luhn-verified credit cards, SSNs, IBANs, emails, phones, and IPv4 addresses.",
+      "Paid ($0.001 USDC via x402 or X-API-Key). Deterministically redacts API keys, PEM private keys, JWTs, hex secrets, Luhn-verified credit cards, SSNs, IBANs, emails, phones, and IPv4 addresses. Returns JSON with redactedText, redactionCount, riskLevel, and findings[]; returns HTTP 402 if unpaid.",
     inputSchema: {
       type: "object",
       required: ["text"],
       properties: {
-        text: { type: "string" },
-        mode: { type: "string", enum: ["mask", "placeholder", "hash"], default: "placeholder" },
-        categories: { type: "array", items: { type: "string" } },
+        text: { type: "string", description: "Raw text, logs, or prompt content to scan and redact PII/secrets from." },
+        mode: {
+          type: "string",
+          enum: ["mask", "placeholder", "hash"],
+          default: "placeholder",
+          description: "Replacement strategy: 'placeholder' (e.g. [REDACTED_EMAIL]), 'mask' (partial stars), or 'hash' (SHA-256 prefix).",
+        },
+        categories: {
+          type: "array",
+          items: { type: "string" },
+          description: "Optional list of detector categories to limit redaction (e.g. ['email', 'api_key', 'credit_card']).",
+        },
       },
     },
     annotations: { title: "Redact PII and API Secrets", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
@@ -62,13 +81,13 @@ const MCP_TOOLS = [
     name: "repair_json",
     title: "Repair Malformed LLM JSON",
     description:
-      "Paid ($0.001 USDC via x402 or X-API-Key). Repairs broken LLM/tool JSON: strips markdown fences/prose & comments, converts Python True/False/None, NaN/Infinity, single quotes, unquoted keys, trailing commas, raw newlines, and unbalanced brackets; optionally validates schema.",
+      "Paid ($0.001 USDC via x402 or X-API-Key). Repairs broken LLM/tool JSON: strips markdown fences/prose & comments, converts Python True/False/None, NaN/Infinity, single quotes, unquoted keys, trailing commas, raw newlines, and unbalanced brackets; optionally validates schema. Returns JSON with repaired, parsed, fixesApplied[], and valid; returns HTTP 402 if unpaid.",
     inputSchema: {
       type: "object",
       required: ["raw"],
       properties: {
-        raw: { type: "string" },
-        schema: { type: "object" },
+        raw: { type: "string", description: "Malformed JSON text (optionally wrapped in markdown fences or prose) to repair." },
+        schema: { type: "object", description: "Optional JSON Schema object to validate the repaired JSON value against." },
       },
     },
     annotations: { title: "Repair Malformed LLM JSON", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
@@ -77,16 +96,16 @@ const MCP_TOOLS = [
     name: "normalize_csv",
     title: "Normalize Messy CSV/TSV to JSON",
     description:
-      "Paid ($0.002 USDC via x402 or X-API-Key). Parses messy CSV/TSV/semicolon/pipe files (RFC-4180, quoted newlines, BOM), deduplicates headers, pads/trims ragged rows, optionally coerces types, and returns JSON rows + clean CSV.",
+      "Paid ($0.002 USDC via x402 or X-API-Key). Parses messy CSV/TSV/semicolon/pipe files (RFC-4180, quoted newlines, BOM), deduplicates headers, pads/trims ragged rows, optionally coerces types, and returns JSON rows + clean CSV. Returns HTTP 402 if unpaid.",
     inputSchema: {
       type: "object",
       required: ["csv"],
       properties: {
-        csv: { type: "string" },
-        delimiter: { type: "string" },
-        trimCells: { type: "boolean", default: true },
-        dropEmptyRows: { type: "boolean", default: true },
-        coerceTypes: { type: "boolean", default: false },
+        csv: { type: "string", description: "Raw CSV/TSV/semicolon/pipe text content to parse and normalize." },
+        delimiter: { type: "string", description: "Optional field delimiter character (auto-detected if omitted, e.g. ',', ';', '\\t')." },
+        trimCells: { type: "boolean", default: true, description: "Trim leading and trailing whitespace around cell values (default true)." },
+        dropEmptyRows: { type: "boolean", default: true, description: "Drop completely blank rows from the output (default true)." },
+        coerceTypes: { type: "boolean", default: false, description: "Convert numeric/boolean strings to native JSON numbers/booleans (default false)." },
       },
     },
     annotations: { title: "Normalize Messy CSV/TSV to JSON", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
@@ -146,7 +165,7 @@ export async function handleMcpRequest(
       capabilities: { tools: {} },
       serverInfo: {
         name: env.APP_NAME || "ScrubFix",
-        version: env.APP_VERSION || "0.1.0",
+        version: env.APP_VERSION || "0.1.1",
       },
     });
   }
@@ -156,11 +175,12 @@ export async function handleMcpRequest(
 
   if (body.method === "tools/call") {
     const params = body.params ?? {};
-    const toolName = String(params.name ?? "");
+    const rawToolName = String(params.name ?? "");
+    const toolName = TOOL_ALIASES[rawToolName] ?? rawToolName;
     const args = (params.arguments ?? {}) as Record<string, unknown>;
 
-    if (toolName === "scrubfix_info") {
-      await store.recordMetric("/mcp:scrubfix_info", "free");
+    if (toolName === "get_scrubfix_info") {
+      await store.recordMetric("/mcp:get_scrubfix_info", "free");
       return rpcOk(body.id, {
         content: [
           {
@@ -168,7 +188,8 @@ export async function handleMcpRequest(
             text: JSON.stringify(
               {
                 name: env.APP_NAME || "ScrubFix",
-                version: env.APP_VERSION || "0.1.0",
+                version: env.APP_VERSION || "0.1.1",
+                brandPortal: "https://digitalfuture.cloud.run",
                 network: env.X402_NETWORK || "eip155:8453",
                 asset: "USDC",
                 payTo: env.PAY_TO_ADDRESS || "",

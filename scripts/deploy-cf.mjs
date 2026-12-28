@@ -108,7 +108,7 @@ async function main() {
       { type: "d1", name: "DB", id: db.uuid },
       { type: "d1", name: "BILLING_DB", id: billingDbId },
       { type: "plain_text", name: "APP_NAME", text: "ScrubFix" },
-      { type: "plain_text", name: "APP_VERSION", text: "0.1.0" },
+      { type: "plain_text", name: "APP_VERSION", text: "0.1.1" },
       { type: "plain_text", name: "X402_NETWORK", text: fileEnv.X402_NETWORK || "eip155:8453" },
       {
         type: "plain_text",
