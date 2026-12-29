@@ -10,6 +10,7 @@
   - **Solana Mainnet (`solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp`):** `5Krb4iAfhSUapx3Bq6P21WDRLGgCkpGPfHMexaM1kqKy`
 - **Apify Store (`$0.01`/op):** https://apify.com/digitalfuture/scrubfix-pii-json-csv
 - **Agensi Skill (`Free`):** https://www.agensi.io/skills/pii-redactor-json-repair-and-csv-normalizer
+- **🚀 30-Second Quickstart (Claude Code, Cursor, LangGraph, OpenAI Agents):** https://github.com/digitalfuture/mcp-x402-quickstart
 <!-- QUICK_PAY_END -->
 
 Live endpoint: **https://scrubfix.pulauberapi.workers.dev**  
