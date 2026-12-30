@@ -153,6 +153,15 @@ export async function handleRequest(
     return jsonRes(buildX402DiscoveryJson(baseUrl, Object.values(PAID_ROUTES), env));
   }
 
+  if (request.method === "GET" && path === "/.well-known/paidbybots-claim.txt") {
+    return withCors(
+      new Response("paidbybots-claim: c5baa9d1396e31fcab4143c5396ed001d582747e8aaea1840074164498fea83b\n", {
+        status: 200,
+        headers: { "Content-Type": "text/plain; charset=utf-8" },
+      })
+    );
+  }
+
   if (request.method === "GET" && path === "/.well-known/x402") {
     return jsonRes({
       version: 1,
