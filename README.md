@@ -1,5 +1,6 @@
 # ScrubFix — Deterministic PII Redactor, JSON Repair & CSV Normalizer (`x402` + Remote MCP)
 
+[![ScrubFix — Serverdex Report Card](https://serverdex.io/server/io-github-digitalfuture-scrubfix-x402/report-badge.svg)](https://serverdex.io/server/io-github-digitalfuture-scrubfix-x402?utm_source=report-badge)
 
 <!-- QUICK_PAY_START -->
 ## Quick Payment Options (Card or Crypto)
